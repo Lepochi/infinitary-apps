@@ -14,6 +14,7 @@ import {
   type LiveVoiceView,
   liveVoiceCheckLine,
   liveVoiceConsent,
+  liveVoiceListUnread,
   liveVoiceMoves,
   liveVoiceSourceName,
   NOVA_VOICE_REGIONS,
@@ -138,6 +139,14 @@ function whyOf(source: LiveVoiceSource, reason: LiveVoiceLock): string | undefin
         : m.settingsLiveVoiceWhyOpenaiAddress({ address: OPENAI_VOICE_ADDRESS });
     case "key-command":
       return m.settingsLiveVoiceWhyOpenaiCommand();
+    case "list-region":
+      return m.settingsLiveVoiceWhyListRegion();
+    case "list-limited":
+      return m.settingsLiveVoiceWhyListLimited();
+    case "list-unreachable":
+      return m.settingsLiveVoiceWhyListUnreachable();
+    case "list-failed":
+      return m.settingsLiveVoiceWhyListFailed();
   }
 }
 
@@ -147,7 +156,7 @@ function unlockWords(source: LiveVoiceSource, reason: LiveVoiceLock): string | u
     case "xai":
       return m.settingsLiveVoiceUnlockGrok();
     case "gemini":
-      if (reason === "no-storage") return undefined;
+      if (reason === "no-storage" || liveVoiceListUnread(reason)) return undefined;
       return reason === "key-rejected"
         ? m.settingsLiveVoiceReplaceKey()
         : m.settingsLiveVoiceAddKey();
@@ -365,7 +374,7 @@ export function LiveVoiceGroup({
       entry.state === "ready"
         ? entry.source === view.pick?.source &&
           entry.voices.some((voice) => voice.model === view.pick?.model)
-        : entry.source === view.pick?.source,
+        : entry.source === view.pick?.source && !liveVoiceListUnread(entry.reason),
     );
   const pickName =
     view.models.find((row) => row.source === view.pick?.source && row.model === view.pick?.model)
@@ -406,7 +415,9 @@ export function LiveVoiceGroup({
               }
               tone={entry.state === "ready" ? "ok" : "muted"}
               menu={
-                entry.source === "gemini" && geminiKept
+                entry.source === "gemini" &&
+                geminiKept &&
+                (entry.state === "ready" || liveVoiceListUnread(entry.reason))
                   ? keyMenu([
                       {
                         id: "key",
@@ -471,8 +482,23 @@ export function LiveVoiceGroup({
                     );
                   })
                 ) : (
-                  <span style={NOTE_STYLE}>{m.settingsLiveVoiceGeminiNone()}</span>
+                  <span style={NOTE_STYLE}>
+                    {view.geminiLeftOut
+                      ? m.settingsLiveVoiceGeminiLeftOut({
+                          names: formatList(view.geminiLeftOut.names),
+                          supported: formatList(view.geminiLeftOut.supported),
+                        })
+                      : m.settingsLiveVoiceGeminiNone()}
+                  </span>
                 )
+              ) : liveVoiceListUnread(entry.reason) ? (
+                // Its key is kept, so what a key would unlock is left unsaid.
+                <span
+                  data-live-voice-locked={entry.reason}
+                  style={{ ...NOTE_STYLE, color: "var(--warn)" }}
+                >
+                  {whyOf(entry.source, entry.reason)}
+                </span>
               ) : (
                 <LockedChoice
                   names={
