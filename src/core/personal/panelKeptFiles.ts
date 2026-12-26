@@ -30,6 +30,7 @@ import {
 } from "../files/fileReach";
 import { FileRefusal, sameFile } from "../files/setAside";
 import type { HostChildSpawner } from "../host";
+import { removePastRefusals } from "../removePastRefusals";
 import { HANDOVER_FILE_BYTES, sha256OfFile } from "../tasks/handoverFiles";
 
 /**
@@ -198,10 +199,10 @@ export class PanelKeptFiles {
     }
   }
 
-  /** The Settings purge: every panel's copies go. */
-  async purge(): Promise<void> {
+  /** The Settings purge: every panel's copies go; the answer is what refused removal. */
+  async purge(): Promise<unknown[]> {
     await Promise.allSettled([...this.writes.values()]);
-    await rm(this.options.root, { recursive: true, force: true });
+    return removePastRefusals(this.options.root);
   }
 
   private folder(slice: string): string {

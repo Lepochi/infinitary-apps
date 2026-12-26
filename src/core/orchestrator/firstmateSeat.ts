@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import { isAuthFailureMessage } from "@shared/authFailure";
 import { CLAUDE_ACCESS_RENEW_WORDS, claudeAccessRefusedText } from "@shared/claudeAccess";
@@ -14,6 +14,7 @@ import { type SeatToolHeard, seatServing } from "../axi/seatCommands";
 import type { ServedSequences } from "../personal/sequencesSkill";
 import { FIRSTMATE_CONTRACT_VERSION, firstmatePromptSha } from "../pi/piResources";
 import { createPiSessionFactory } from "../pi/sessionFactory";
+import { removePastRefusals } from "../removePastRefusals";
 import type {
   ModelSession,
   SessionEvent,
@@ -342,13 +343,13 @@ export class FirstmateSeat {
     // The client's own copies under ~/.claude/projects stay. An attach in flight
     // writes there too, until it has stopped and what it opened has closed.
     await Promise.all([session?.closed().catch(() => {}), this.creating?.catch(() => {})]);
-    const removals = await Promise.allSettled([
-      rm(this.options.paths.firstmateSessionsDir, { recursive: true, force: true }),
-      rm(this.options.paths.firstmateClaudeDir, { recursive: true, force: true }),
-      rm(this.options.paths.firstmateAntigravityDir, { recursive: true, force: true }),
-      rm(this.options.paths.supervisionSessionsDir, { recursive: true, force: true }),
+    const refusals = await Promise.all([
+      removePastRefusals(this.options.paths.firstmateSessionsDir),
+      removePastRefusals(this.options.paths.firstmateClaudeDir),
+      removePastRefusals(this.options.paths.firstmateAntigravityDir),
+      removePastRefusals(this.options.paths.supervisionSessionsDir),
     ]);
-    return removals.flatMap((removal) => (removal.status === "rejected" ? [removal.reason] : []));
+    return refusals.flat();
   }
 
   /** Peek for Observe: the model this rolling session is on. */
