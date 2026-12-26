@@ -70,8 +70,18 @@ extension PhoneJourney {
             XCTAssertGreaterThanOrEqual(used["updates"] as? Int ?? 0, 20, "The updates arrived while \(screen) was read")
             resting.append((screen, percent))
         }
+        func diagnose(_ label: String) async throws {
+            let used = try await home("big-home-processors", body: "{\"simulator\":\"\(simulator)\",\"seconds\":20}")
+            _ = try await home("big-home-reading", body: "diagnose \(label): \(used)")
+        }
+        try await diagnose("card, no updates, first")
+        try await diagnose("card, no updates, second")
         _ = try await home("big-home-updates")
         try await readAtRest("a card")
+        try await diagnose("card, updates, second window")
+        _ = try await home("big-home-quiet")
+        try await diagnose("card, updates stopped")
+        _ = try await home("big-home-updates")
         tab("Tasks")
         try await readAtRest("Tasks")
         _ = try await home("big-home-quiet")

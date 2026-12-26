@@ -76,6 +76,7 @@ export function processorShare(before: Process[], after: Process[], seconds: num
     throw new Error("The app is not running in the simulator");
   const share = (value: number) => Math.round((value / seconds) * 1000) / 10;
   return {
+    each: after.map((now) => `${now.kind}:${now.pid}:${share(now.seconds - (before.find(({ pid }) => pid === now.pid)?.seconds ?? 0))}`).join(" "),
     percent: share(used.app + used.page),
     app: share(used.app),
     pages: share(used.page),
